@@ -1,0 +1,14 @@
+name: InfluxingProjectileFix
+version: 1.0
+main: xyz.influxing.projectilefix.ProjectileFix
+api-version: '1.21.11'
+folia-supported: true
+author: Influxing
+description: Experimental remote shrieker cooldown bridge
+commands:
+  projectilefix:
+    description: Inspect projectile fix diagnostics
+    permission: projectilefix.status
+permissions:
+  projectilefix.status:
+    default: op

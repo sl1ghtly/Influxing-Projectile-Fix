@@ -1,0 +1,4 @@
+debug: false
+
+# Cosmetic feedback at the remote shrieker, without changing block state.
+cosmetic-feedback: true

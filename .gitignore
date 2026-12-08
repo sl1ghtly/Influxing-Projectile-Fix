@@ -1,0 +1,17 @@
+*.class
+*.jar
+*.zip
+*.tar.gz
+*.log
+
+build/
+target/
+out/
+.gradle/
+.idea/
+.vscode/
+run/
+server/
+
+.env
+.DS_Store
