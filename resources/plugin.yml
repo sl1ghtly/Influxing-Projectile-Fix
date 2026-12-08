@@ -1,5 +1,5 @@
 name: InfluxingProjectileFix
-version: 1.0
+version: 1.1
 main: xyz.influxing.projectilefix.ProjectileFix
 api-version: '1.21.11'
 folia-supported: true

@@ -24,6 +24,15 @@ public final class ProjectileFix extends JavaPlugin implements Listener {
     private record Signal(UUID arrow, Location location) {}
     private final ThreadLocal<Signal> signal = new ThreadLocal<>();
     private Method occluded;
+    private Method trackerMethod;
+    private static final String TARGET = "universal";
+    private java.util.Optional<net.minecraft.world.entity.monster.warden.WardenSpawnTracker> tracker(Player player) {
+        try {
+            Object result = trackerMethod.invoke(((CraftPlayer)player).getHandle());
+            if (result instanceof java.util.Optional<?> opt) result = opt.orElse(null);
+            return java.util.Optional.ofNullable((net.minecraft.world.entity.monster.warden.WardenSpawnTracker) result);
+        } catch (ReflectiveOperationException ex) { throw new IllegalStateException("Warden tracker access failed", ex); }
+    }
     private final ConcurrentHashMap<String, LongAdder> counts = new ConcurrentHashMap<>();
     private void count(String key) { counts.computeIfAbsent(key,k->new LongAdder()).increment(); }
     @Override public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
@@ -31,15 +40,20 @@ public final class ProjectileFix extends JavaPlugin implements Listener {
         Player p=Bukkit.getPlayerExact(args[1]);
         sender.sendMessage("Projectile Fix counters: "+new java.util.TreeMap<>(counts));
         if(p==null) { sender.sendMessage("Player not online"); return true; }
-        p.getScheduler().run(this,task->{ var t=((CraftPlayer)p).getHandle().getWardenSpawnTracker();
+        p.getScheduler().run(this,task->{ var t=tracker(p);
             String result=t.map(x->"Warning="+x.getWarningLevel()+" cooldown="+x.cooldownTicks+" sinceWarning="+x.ticksSinceLastWarning).orElse("No tracker");
             getLogger().info(p.getName()+": "+result);
             if(sender instanceof Player sp) sp.getScheduler().run(this,a->sp.sendMessage(result),null); else sender.sendMessage(result);
         },null); return true;
     }
     @Override public void onEnable() {
+        String version = Bukkit.getMinecraftVersion();
+        if (!(TARGET.equals("universal") ? java.util.Set.of("1.21.11", "26.1.2", "26.2", "26.3").contains(version) : TARGET.equals(version))) {
+            getLogger().severe("Unsupported Minecraft version " + version + " for " + TARGET + " build");
+            getServer().getPluginManager().disablePlugin(this); return;
+        }
         saveDefaultConfig();
-        try { occluded = VibrationSystem.Listener.class.getDeclaredMethod("isOccluded", Level.class, Vec3.class, Vec3.class); occluded.setAccessible(true); }
+        try { trackerMethod = net.minecraft.server.level.ServerPlayer.class.getMethod("getWardenSpawnTracker"); occluded = VibrationSystem.Listener.class.getDeclaredMethod("isOccluded", Level.class, Vec3.class, Vec3.class); occluded.setAccessible(true); }
         catch (ReflectiveOperationException e) { getLogger().severe("Unsupported server build: " + e); getServer().getPluginManager().disablePlugin(this); return; }
         getServer().getPluginManager().registerEvents(this,this);
         getLogger().info("Projectile Fix enabled (experimental remote shrieker cooldown bridge).");
@@ -79,7 +93,7 @@ public final class ProjectileFix extends JavaPlugin implements Listener {
         World world=b.getWorld();
         player.getScheduler().runDelayed(this,task->{
             if(!player.isOnline() || !player.getWorld().equals(world) || player.getGameMode()==GameMode.SPECTATOR || player.isDead()) return;
-            var tracker=((CraftPlayer)player).getHandle().getWardenSpawnTracker();
+            var tracker=tracker(player);
             tracker.ifPresent(t->{ if(t.cooldownTicks==0) { t.cooldownTicks=200; count("cooldown-applied"); if(getConfig().getBoolean("cosmetic-feedback",true)) feedback(center, t.getWarningLevel()); if(getConfig().getBoolean("debug",false)) getLogger().info("Remote cooldown applied to "+owner); }});
         },null,Math.max(1,(long)Math.floor(sig.location().distance(center))));
     }
